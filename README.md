@@ -103,3 +103,5 @@ Use `--queries-file queries.txt` for ordered JSONL answers from UTF-8 (optional 
 `--all-matches` answers distinct topics in query order for a one-shot query or batch file. Longer overlapping matches take precedence; repeated topics are deduplicated. JSON adds structured `matches`; default single-topic behavior is unchanged.
 
 `--suggestions` adds up to three similar supported topics only for unmatched one-shot or batch queries. It keeps the fallback answer and never treats a fuzzy suggestion as an exact match.
+
+Batch query input must be a regular file, checked on the opened descriptor before reading. Nonblocking opens where supported reject FIFOs without waiting for a writer, including path-replacement races. Symlinks to regular files remain supported; existing byte/query bounds still apply.

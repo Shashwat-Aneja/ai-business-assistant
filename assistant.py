@@ -4,6 +4,8 @@ import json
 import unicodedata
 import difflib
 from pathlib import Path
+import os
+import stat
 
 
 RESPONSES = {
@@ -81,8 +83,16 @@ def query_record(query, all_matches=False, suggestions=False):
 
 def read_queries(path):
     # Read a bounded amount even if the file grows after opening.
-    with Path(path).open("rb") as handle:
-        raw = handle.read(1024 * 1024 + 1)
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Query input must be a regular file")
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = None
+            raw = handle.read(1024 * 1024 + 1)
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
     if len(raw) > 1024 * 1024:
         raise ValueError("Query file exceeds the 1 MiB budget")
     queries = [line.strip() for line in raw.decode("utf-8-sig").splitlines() if line.strip()]
