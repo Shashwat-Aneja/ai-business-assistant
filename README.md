@@ -105,3 +105,5 @@ Use `--queries-file queries.txt` for ordered JSONL answers from UTF-8 (optional 
 `--suggestions` adds up to three similar supported topics only for unmatched one-shot or batch queries. It keeps the fallback answer and never treats a fuzzy suggestion as an exact match.
 
 Batch query input must be a regular file, checked on the opened descriptor before reading. Nonblocking opens where supported reject FIFOs without waiting for a writer, including path-replacement races. Symlinks to regular files remain supported; existing byte/query bounds still apply.
+
+`--search-topics margin --json` discovers supported topic names without generating answers. Every normalized search word must appear in the normalized topic name; results use the existing sorted topic order and Unicode normalization. Empty searches and incompatible answer-mode flags are usage errors. Search input is limited to 16384 characters.

@@ -109,7 +109,19 @@ def main(argv=()):
     parser.add_argument("--queries-file", help="Read bounded UTF-8 queries; emit one JSON object per nonblank line")
     parser.add_argument("--all-matches", action="store_true", help="Return distinct nonoverlapping business topics in query order")
     parser.add_argument("--suggestions", action="store_true", help="Suggest up to three topics for unmatched queries")
+    parser.add_argument("--search-topics", help="List topic names containing every normalized search word")
     args = parser.parse_args(argv)
+    if args.search_topics is not None:
+        if args.query is not None or args.topics or args.queries_file is not None or args.all_matches or args.suggestions:
+            parser.error("--search-topics cannot be combined with answer modes or --topics")
+        if len(args.search_topics) > 16384:
+            parser.error("Topic search must contain at most 16384 characters")
+        terms = normalize_topic(args.search_topics).split()
+        if not terms:
+            parser.error("Topic search must contain searchable words")
+        matches = [topic for topic in available_topics() if all(term in normalize_topic(topic) for term in terms)]
+        print(json.dumps(matches, ensure_ascii=False) if args.json else "\n".join(matches))
+        return 0
     if args.suggestions and (args.topics or (args.query is None and args.queries_file is None)):
         parser.error("--suggestions requires a query or query file")
     if args.all_matches and (args.topics or (args.query is None and args.queries_file is None)):
