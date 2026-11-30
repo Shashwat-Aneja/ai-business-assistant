@@ -107,3 +107,5 @@ Use `--queries-file queries.txt` for ordered JSONL answers from UTF-8 (optional 
 Batch query input must be a regular file, checked on the opened descriptor before reading. Nonblocking opens where supported reject FIFOs without waiting for a writer, including path-replacement races. Symlinks to regular files remain supported; existing byte/query bounds still apply.
 
 `--search-topics margin --json` discovers supported topic names without generating answers. Every normalized search word must appear in the normalized topic name; results use the existing sorted topic order and Unicode normalization. Empty searches and incompatible answer-mode flags are usage errors. Search input is limited to 16384 characters.
+
+The 16384-character query budget now applies before normalization/matching in library, one-shot and interactive modes as well as batch files. One-shot over-budget input is a controlled usage error; interactive input reports the error and continues. This bounds query processing, not the initial allocation performed by a caller or terminal input routine.
