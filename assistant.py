@@ -8,6 +8,8 @@ import os
 import stat
 
 
+MAX_QUERY_CHARACTERS = 16384
+
 RESPONSES = {
     "profit": "Profit = Revenue - Expenses",
     "revenue": "Revenue = Units Sold × Selling Price",
@@ -36,6 +38,8 @@ def available_topics():
 def normalize_topic(text):
     if not isinstance(text, str):
         raise ValueError("Business queries must be text.")
+    if len(text) > MAX_QUERY_CHARACTERS:
+        raise ValueError("Business queries must contain at most 16384 characters.")
     return " ".join(re.sub(r"[\W_]+", " ", unicodedata.normalize("NFKC", text).casefold()).split())
 
 
@@ -142,7 +146,10 @@ def main(argv=()):
         print(json.dumps(available_topics()) if args.json else "\n".join(available_topics()))
         return 0
     if args.query is not None:
-        record = query_record(args.query, args.all_matches, args.suggestions)
+        try:
+            record = query_record(args.query, args.all_matches, args.suggestions)
+        except ValueError as exc:
+            parser.error(str(exc))
         print(json.dumps(record, ensure_ascii=False) if args.json else record["answer"] + ("\nSuggested topics: " + ", ".join(record["suggestions"]) if record.get("suggestions") else ""))
         return 0
     if args.json:
@@ -159,7 +166,10 @@ def main(argv=()):
         if query.strip().casefold() in ["exit", "quit"]:
             print("Assistant: Goodbye!")
             break
-        print("Assistant:", respond(query))
+        try:
+            print("Assistant:", respond(query))
+        except ValueError as exc:
+            print("Assistant:", str(exc))
 
 
 if __name__ == "__main__":
