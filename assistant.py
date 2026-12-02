@@ -71,8 +71,12 @@ def matching_topics(query):
     return list(dict.fromkeys(key for _, _, key in sorted(accepted)))
 
 
-def query_record(query, all_matches=False, suggestions=False):
-    record = {"query": query, "answer": respond(query)}
+def query_record(query, all_matches=False, suggestions=False, exact_topic=False):
+    if not isinstance(exact_topic, bool) or (exact_topic and (all_matches or suggestions)):
+        raise ValueError("exact_topic requires a boolean and cannot combine with matches or suggestions.")
+    normalized = normalize_topic(query) if exact_topic else None
+    answer = next((answer for key, answer in RESPONSES.items() if normalize_topic(key) == normalized), respond("")) if exact_topic else respond(query)
+    record = {"query": query, "answer": answer}
     topics = matching_topics(query) if all_matches or suggestions else []
     if all_matches:
         record["matches"] = [{"topic": key, "answer": RESPONSES[key]} for key in topics]
@@ -114,7 +118,10 @@ def main(argv=()):
     parser.add_argument("--all-matches", action="store_true", help="Return distinct nonoverlapping business topics in query order")
     parser.add_argument("--suggestions", action="store_true", help="Suggest up to three topics for unmatched queries")
     parser.add_argument("--search-topics", help="List topic names containing every normalized search word")
+    parser.add_argument("--exact-topic", action="store_true", help="Require a whole normalized topic name instead of matching phrases within a question")
     args = parser.parse_args(argv)
+    if args.exact_topic and (args.search_topics is not None or args.topics or args.all_matches or args.suggestions or (args.query is None and args.queries_file is None)):
+        parser.error("--exact-topic requires a query/query file and cannot combine with topic search, listing, matches or suggestions")
     if args.search_topics is not None:
         if args.query is not None or args.topics or args.queries_file is not None or args.all_matches or args.suggestions:
             parser.error("--search-topics cannot be combined with answer modes or --topics")
@@ -138,7 +145,7 @@ def main(argv=()):
         except (OSError, UnicodeError, ValueError) as exc:
             parser.error(str(exc))
         for query in queries:
-            print(json.dumps(query_record(query, args.all_matches, args.suggestions), ensure_ascii=False))
+            print(json.dumps(query_record(query, args.all_matches, args.suggestions, args.exact_topic), ensure_ascii=False))
         return 0
     if args.topics:
         if args.query is not None:
@@ -147,7 +154,7 @@ def main(argv=()):
         return 0
     if args.query is not None:
         try:
-            record = query_record(args.query, args.all_matches, args.suggestions)
+            record = query_record(args.query, args.all_matches, args.suggestions, args.exact_topic)
         except ValueError as exc:
             parser.error(str(exc))
         print(json.dumps(record, ensure_ascii=False) if args.json else record["answer"] + ("\nSuggested topics: " + ", ".join(record["suggestions"]) if record.get("suggestions") else ""))
