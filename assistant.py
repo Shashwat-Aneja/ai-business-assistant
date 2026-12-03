@@ -71,13 +71,15 @@ def matching_topics(query):
     return list(dict.fromkeys(key for _, _, key in sorted(accepted)))
 
 
-def query_record(query, all_matches=False, suggestions=False, exact_topic=False):
+def query_record(query, all_matches=False, suggestions=False, exact_topic=False, include_match_status=False):
+    if not isinstance(include_match_status, bool):
+        raise ValueError("include_match_status must be a boolean.")
     if not isinstance(exact_topic, bool) or (exact_topic and (all_matches or suggestions)):
         raise ValueError("exact_topic requires a boolean and cannot combine with matches or suggestions.")
     normalized = normalize_topic(query) if exact_topic else None
     answer = next((answer for key, answer in RESPONSES.items() if normalize_topic(key) == normalized), respond("")) if exact_topic else respond(query)
     record = {"query": query, "answer": answer}
-    topics = matching_topics(query) if all_matches or suggestions else []
+    topics = matching_topics(query) if all_matches or suggestions or include_match_status else []
     if all_matches:
         record["matches"] = [{"topic": key, "answer": RESPONSES[key]} for key in topics]
         if record["matches"]:
@@ -86,6 +88,8 @@ def query_record(query, all_matches=False, suggestions=False, exact_topic=False)
         names = {normalize_topic(key): key for key in RESPONSES}
         close = difflib.get_close_matches(normalize_topic(query), list(names), n=3, cutoff=0.65)
         record["suggestions"] = [names[key] for key in close]
+    if include_match_status:
+        record["matched"] = any(normalize_topic(key) == normalized for key in RESPONSES) if exact_topic else bool(topics)
     return record
 
 
@@ -119,7 +123,10 @@ def main(argv=()):
     parser.add_argument("--suggestions", action="store_true", help="Suggest up to three topics for unmatched queries")
     parser.add_argument("--search-topics", help="List topic names containing every normalized search word")
     parser.add_argument("--exact-topic", action="store_true", help="Require a whole normalized topic name instead of matching phrases within a question")
+    parser.add_argument("--fail-unmatched", action="store_true", help="Report match status and return failure if any one-shot/batch query has no supported topic")
     args = parser.parse_args(argv)
+    if args.fail_unmatched and (args.search_topics is not None or args.topics or (args.query is None and args.queries_file is None)):
+        parser.error("--fail-unmatched requires a query or query file")
     if args.exact_topic and (args.search_topics is not None or args.topics or args.all_matches or args.suggestions or (args.query is None and args.queries_file is None)):
         parser.error("--exact-topic requires a query/query file and cannot combine with topic search, listing, matches or suggestions")
     if args.search_topics is not None:
@@ -144,9 +151,12 @@ def main(argv=()):
             queries = read_queries(args.queries_file)
         except (OSError, UnicodeError, ValueError) as exc:
             parser.error(str(exc))
+        unmatched = False
         for query in queries:
-            print(json.dumps(query_record(query, args.all_matches, args.suggestions, args.exact_topic), ensure_ascii=False))
-        return 0
+            record = query_record(query, args.all_matches, args.suggestions, args.exact_topic, include_match_status=args.fail_unmatched)
+            unmatched |= record.get("matched") is False
+            print(json.dumps(record, ensure_ascii=False))
+        return 1 if unmatched else 0
     if args.topics:
         if args.query is not None:
             parser.error("--topics cannot be combined with a query")
@@ -154,11 +164,11 @@ def main(argv=()):
         return 0
     if args.query is not None:
         try:
-            record = query_record(args.query, args.all_matches, args.suggestions, args.exact_topic)
+            record = query_record(args.query, args.all_matches, args.suggestions, args.exact_topic, include_match_status=args.fail_unmatched)
         except ValueError as exc:
             parser.error(str(exc))
         print(json.dumps(record, ensure_ascii=False) if args.json else record["answer"] + ("\nSuggested topics: " + ", ".join(record["suggestions"]) if record.get("suggestions") else ""))
-        return 0
+        return 1 if record.get("matched") is False else 0
     if args.json:
         parser.error("--json requires a query")
     print("\n=== AI Business Assistant ===")
@@ -181,5 +191,5 @@ def main(argv=()):
 
 if __name__ == "__main__":
     import sys
-    main(sys.argv[1:])
+    raise SystemExit(main(sys.argv[1:]))
 
