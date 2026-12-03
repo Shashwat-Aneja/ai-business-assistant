@@ -111,3 +111,5 @@ Batch query input must be a regular file, checked on the opened descriptor befor
 The 16384-character query budget now applies before normalization/matching in library, one-shot and interactive modes as well as batch files. One-shot over-budget input is a controlled usage error; interactive input reports the error and continues. This bounds query processing, not the initial allocation performed by a caller or terminal input routine.
 
 `--exact-topic` (or `query_record(..., exact_topic=True)`) requires the complete normalized topic name for one-shot or bounded batch queries. Case, Unicode normalization and punctuation still normalize; surrounding question words no longer trigger phrase matches. Unknown names return the existing unsupported-topic response. This mode cannot combine with suggestions or all-match lookup.
+
+`--fail-unmatched` adds `matched` to JSON answer records and returns exit status 1 if any query lacks a supported topic. Batches still emit every row; exact-topic mode uses whole-topic matching. Default responses/output shapes stay unchanged. Python callers can request `include_match_status=True` from `query_record`.
