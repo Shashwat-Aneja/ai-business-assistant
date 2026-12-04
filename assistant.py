@@ -72,6 +72,9 @@ def matching_topics(query):
 
 
 def query_record(query, all_matches=False, suggestions=False, exact_topic=False, include_match_status=False):
+    for name, value in (("all_matches", all_matches), ("suggestions", suggestions)):
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} must be a boolean.")
     if not isinstance(include_match_status, bool):
         raise ValueError("include_match_status must be a boolean.")
     if not isinstance(exact_topic, bool) or (exact_topic and (all_matches or suggestions)):
