@@ -71,7 +71,9 @@ def matching_topics(query):
     return list(dict.fromkeys(key for _, _, key in sorted(accepted)))
 
 
-def query_record(query, all_matches=False, suggestions=False, exact_topic=False, include_match_status=False):
+def query_record(query, all_matches=False, suggestions=False, exact_topic=False, include_match_status=False, suggestion_limit=3):
+    if isinstance(suggestion_limit, bool) or not isinstance(suggestion_limit, int) or not 1 <= suggestion_limit <= 10:
+        raise ValueError("suggestion_limit must be an integer from 1 to 10.")
     for name, value in (("all_matches", all_matches), ("suggestions", suggestions)):
         if not isinstance(value, bool):
             raise ValueError(f"{name} must be a boolean.")
@@ -89,7 +91,7 @@ def query_record(query, all_matches=False, suggestions=False, exact_topic=False,
             record["answer"] = "\n".join(item["answer"] for item in record["matches"])
     if suggestions and not topics:
         names = {normalize_topic(key): key for key in RESPONSES}
-        close = difflib.get_close_matches(normalize_topic(query), list(names), n=3, cutoff=0.65)
+        close = difflib.get_close_matches(normalize_topic(query), list(names), n=suggestion_limit, cutoff=0.65)
         record["suggestions"] = [names[key] for key in close]
     if include_match_status:
         record["matched"] = any(normalize_topic(key) == normalized for key in RESPONSES) if exact_topic else bool(topics)
@@ -127,7 +129,10 @@ def main(argv=()):
     parser.add_argument("--search-topics", help="List topic names containing every normalized search word")
     parser.add_argument("--exact-topic", action="store_true", help="Require a whole normalized topic name instead of matching phrases within a question")
     parser.add_argument("--fail-unmatched", action="store_true", help="Report match status and return failure if any one-shot/batch query has no supported topic")
+    parser.add_argument("--suggestion-limit", type=int, help="Limit fuzzy suggestions to 1..10 topic names; requires --suggestions")
     args = parser.parse_args(argv)
+    if args.suggestion_limit is not None and (not args.suggestions or not 1 <= args.suggestion_limit <= 10):
+        parser.error("--suggestion-limit requires --suggestions and a value from 1 to 10")
     if args.fail_unmatched and (args.search_topics is not None or args.topics or (args.query is None and args.queries_file is None)):
         parser.error("--fail-unmatched requires a query or query file")
     if args.exact_topic and (args.search_topics is not None or args.topics or args.all_matches or args.suggestions or (args.query is None and args.queries_file is None)):
@@ -156,7 +161,7 @@ def main(argv=()):
             parser.error(str(exc))
         unmatched = False
         for query in queries:
-            record = query_record(query, args.all_matches, args.suggestions, args.exact_topic, include_match_status=args.fail_unmatched)
+            record = query_record(query, args.all_matches, args.suggestions, args.exact_topic, include_match_status=args.fail_unmatched, **({"suggestion_limit": args.suggestion_limit} if args.suggestion_limit is not None else {}))
             unmatched |= record.get("matched") is False
             print(json.dumps(record, ensure_ascii=False))
         return 1 if unmatched else 0
@@ -167,7 +172,7 @@ def main(argv=()):
         return 0
     if args.query is not None:
         try:
-            record = query_record(args.query, args.all_matches, args.suggestions, args.exact_topic, include_match_status=args.fail_unmatched)
+            record = query_record(args.query, args.all_matches, args.suggestions, args.exact_topic, include_match_status=args.fail_unmatched, **({"suggestion_limit": args.suggestion_limit} if args.suggestion_limit is not None else {}))
         except ValueError as exc:
             parser.error(str(exc))
         print(json.dumps(record, ensure_ascii=False) if args.json else record["answer"] + ("\nSuggested topics: " + ", ".join(record["suggestions"]) if record.get("suggestions") else ""))
