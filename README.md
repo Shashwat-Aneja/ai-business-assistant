@@ -115,3 +115,5 @@ The 16384-character query budget now applies before normalization/matching in li
 `--fail-unmatched` adds `matched` to JSON answer records and returns exit status 1 if any query lacks a supported topic. Batches still emit every row; exact-topic mode uses whole-topic matching. Default responses/output shapes stay unchanged. Python callers can request `include_match_status=True` from `query_record`.
 
 Python `query_record` requires real booleans for `all_matches` and `suggestions`. Truthy strings such as `"false"` no longer silently enable extra matching or suggestion work; invalid modes fail before processing the query. Valid CLI/default response behavior is preserved.
+
+`--suggestion-limit N` with `--suggestions` (or `query_record(..., suggestion_limit=N)`) limits fuzzy topic suggestions to 1..10 names. The default remains three; one-shot and batch modes use the same limit.
