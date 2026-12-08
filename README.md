@@ -117,3 +117,5 @@ The 16384-character query budget now applies before normalization/matching in li
 Python `query_record` requires real booleans for `all_matches` and `suggestions`. Truthy strings such as `"false"` no longer silently enable extra matching or suggestion work; invalid modes fail before processing the query. Valid CLI/default response behavior is preserved.
 
 `--suggestion-limit N` with `--suggestions` (or `query_record(..., suggestion_limit=N)`) limits fuzzy topic suggestions to 1..10 names. The default remains three; one-shot and batch modes use the same limit.
+
+--suggestion-cutoff P with --suggestions / query_record(..., suggestion_cutoff=P) selects a finite fuzzy similarity threshold in [0,1]. The default remains 0.65; exact topic matches are unchanged. Single and batch queries share the threshold and existing suggestion limit. Similarity is a string-matching score, not a probability.
